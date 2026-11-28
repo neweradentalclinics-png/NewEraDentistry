@@ -11,7 +11,7 @@ const BRAND = 'نيو إيرا لطب الأسنان';
 const BRAND_EN = 'New Era Dental Center';
 const DEFAULT_LOGO = 'https://i.ibb.co/qLw7Tcqv/logo-Dr-shahenda-original.png';
 let LOGO = DEFAULT_LOGO; // بيتغير من اللوحة (التسويق و SEO ← اللوجو)
-const PAGES_VERSION = '1.9';
+const PAGES_VERSION = '2.0';
 
 // ---------- قراءة قاعدة البيانات ----------
 const val = v => {
@@ -416,7 +416,7 @@ const cairoNow = () => { const f = Object.fromEntries(new Intl.DateTimeFormat('e
 const postTime = p => /^\d{1,2}:\d{2}$/.test(String(p.time || '')) ? String(p.time).padStart(5, '0') : '00:00';
 const stamp = t => { const m = String(t).match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : 0; };
 // كام ملي ثانية فاضلة على أقرب مقال مجدول (0 = مفيش)
-const nextDue = cfg => { const now = cairoNow(); let best = 0; (Array.isArray(cfg.posts) ? cfg.posts : []).forEach(p => { if (!p || p.hidden || !/^\d{4}-\d{2}-\d{2}$/.test(String(p.date || ''))) return; const at = p.date + ' ' + postTime(p); if (at > now) { const ms = stamp(at) - stamp(now); if (!best || ms < best) best = ms; } }); return best; };
+const nextDue = cfg => { const now = cairoNow(); let best = 0; (Array.isArray(cfg.posts) ? cfg.posts : []).concat(POSTS).forEach(p => { if (!p || p.hidden || !/^\d{4}-\d{2}-\d{2}$/.test(String(p.date || ''))) return; const at = p.date + ' ' + postTime(p); if (at > now) { const ms = stamp(at) - stamp(now); if (!best || ms < best) best = ms; } }); return best; };
 const dashPosts = cfg => (Array.isArray(cfg.posts) ? cfg.posts : [])
   .filter(p => p && !p.hidden && p.title && /^[a-z0-9][a-z0-9-]*$/.test(String(p.slug || '')) && p.slug !== 'index')
   .filter(p => !/^\d{4}-\d{2}-\d{2}$/.test(String(p.date || '')) || (p.date + ' ' + postTime(p)) <= cairoNow())
@@ -427,7 +427,9 @@ const dashPosts = cfg => (Array.isArray(cfg.posts) ? cfg.posts : [])
 const posts = data => {
   const own = new Set(POSTS.map(p => p.slug));
   const extra = dashPosts((data && data.cfg) || {}).filter((p, i, a) => !own.has(p.slug) && a.findIndex(x => x.slug === p.slug) === i);
-  return POSTS.concat(extra).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const now = cairoNow(); // المقالات الأساسية المجدولة متظهرش قبل ميعادها
+  const live = POSTS.filter(p => !/^\d{4}-\d{2}-\d{2}$/.test(String(p.date || '')) || (p.date + ' ' + postTime(p)) <= now);
+  return live.concat(extra).sort((a, b) => String(b.date).localeCompare(String(a.date)));
 };
 const arDate = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }); } catch (e) { return d; } };
 const svcByKey = (data, k) => data.services.find(s => s.key === k || s.id === k || s.slug === k);

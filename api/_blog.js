@@ -214,4 +214,8 @@ const POSTS = [
   }
 ];
 
-module.exports = { POSTS };
+// مقالات مجدولة: كل مقال بيظهر لوحده في تاريخه (date) الساعة (time) بتوقيت مصر
+const SCHEDULED = [1, 2, 3, 4, 5].flatMap(n => require('./_blog_sched_' + n + '.js'));
+const ALL = SCHEDULED.concat(POSTS).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+module.exports = { POSTS: ALL };
