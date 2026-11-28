@@ -11,7 +11,7 @@ const BRAND = 'نيو إيرا لطب الأسنان';
 const BRAND_EN = 'New Era Dental Center';
 const DEFAULT_LOGO = 'https://i.ibb.co/qLw7Tcqv/logo-Dr-shahenda-original.png';
 let LOGO = DEFAULT_LOGO; // بيتغير من اللوحة (التسويق و SEO ← اللوجو)
-const PAGES_VERSION = '2.0';
+const PAGES_VERSION = '2.1';
 
 // ---------- قراءة قاعدة البيانات ----------
 const val = v => {
@@ -191,7 +191,7 @@ const CSS2 = `.price{display:flex;align-items:center;gap:12px;flex-wrap:wrap;bac
 const TRK = { ga4: /^G-[A-Z0-9]{4,}$/i, gtm: /^GTM-[A-Z0-9]{4,}$/i, pixel: /^\d{8,20}$/, tiktok: /^[A-Z0-9]{10,30}$/i, adsBook: /^AW-\d{6,}\/[\w-]{4,}$/i, adsContact: /^AW-\d{6,}\/[\w-]{4,}$/i };
 const trkVal = (se, k) => { const v = String(se[k] || '').trim(); if (!TRK[k].test(v)) return ''; return k === 'pixel' ? v : k.startsWith('ads') ? 'AW-' + v.slice(3) : v.toUpperCase(); };
 const attrOk = v => /^[A-Za-z0-9_\-.:=+/]{6,120}$/.test(String(v || '').trim()) ? String(v).trim() : '';
-function headExtras(cfg) {
+function headExtras(cfg, noPixel) {
   const se = cfg.seo || {}, out = [];
   const g = attrOk(se.gsc), b = attrOk(se.bing);
   if (g) out.push(`<meta name="google-site-verification" content="${esc(g)}">`);
@@ -201,7 +201,8 @@ function headExtras(cfg) {
   if (ga) out.push(`<script async src="https://www.googletagmanager.com/gtag/js?id=${ga}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${ga}');</script>`);
   const ab = trkVal(se, 'adsBook'), ac = trkVal(se, 'adsContact'), aw = (ab || ac).split('/')[0];
   if (aw) out.push(`${ga ? '' : `<script async src="https://www.googletagmanager.com/gtag/js?id=${aw}"></script>`}<script>window.dataLayer=window.dataLayer||[];if(!window.gtag){window.gtag=function(){dataLayer.push(arguments);};gtag('js',new Date());}gtag('config','${aw}');window.__neAds={c:'${ac}'};</script>`);
-  if (px) out.push(`<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${px}');fbq('track','PageView');</script>`);
+  // بيكسل ميتا مش بيتحمّل في صفحات الخدمات والمقالات (رابط الصفحة نفسه فيه اسم الخدمة = بيانات صحية)، والتجميع التلقائي مقفول
+  if (px && !noPixel) out.push(`<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('set','autoConfig',false,'${px}');fbq('init','${px}');fbq('track','PageView');</script>`);
   if (tt) out.push(`<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=['page','track','identify','instances','debug','on','off','once','ready','alias','group','enableCookie','disableCookie'];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e};ttq.load=function(e,n){var i='https://analytics.tiktok.com/i18n/pixel/events.js';ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=i;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]=n||{};var o=d.createElement('script');o.async=!0;o.src=i+'?sdkid='+e+'&lib='+t;var a=d.getElementsByTagName('script')[0];a.parentNode.insertBefore(o,a)};ttq.load('${tt}');ttq.page();}(window,document,'ttq');</script>`);
   return out.join('');
 }
@@ -209,14 +210,14 @@ function headExtras(cfg) {
 const trackClicks = cfg => { const se = cfg.seo || {}; if (!['ga4', 'gtm', 'pixel', 'tiktok', 'adsBook', 'adsContact'].some(k => trkVal(se, k))) return '';
   return `<script>document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var u=a.getAttribute('href')||'',k=/wa\\.me/.test(u)?'whatsapp':/^tel:/.test(u)?'call':/#book/.test(u)?'book_click':'';if(!k)return;try{window.dataLayer&&dataLayer.push({event:'ne_'+k});window.gtag&&gtag('event',k==='book_click'?'begin_checkout':'contact_'+k,{method:k});if(k!=='book_click'&&window.gtag&&window.__neAds&&__neAds.c)gtag('event','conversion',{send_to:__neAds.c});window.fbq&&fbq('track',k==='book_click'?'InitiateCheckout':'Contact');window.ttq&&ttq.track&&ttq.track(k==='book_click'?'ClickButton':'Contact')}catch(x){}},true);</script>`; };
 
-function layout({ title, desc, path, h1, lead, crumb, body, schema, data, image }) {
+function layout({ title, desc, path, h1, lead, crumb, body, schema, data, image, noPixel }) {
   const { cfg, branches, services } = data;
   const ph = phonesOf(cfg)[0];
   const url = SITE + path;
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}">
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:locale" content="ar_EG"><meta property="og:image" content="${esc(image || cfg.seo.ogImage || LOGO)}"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#D4AF37">
-<link rel="icon" href="${LOGO}">${headExtras(cfg)}<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link rel="icon" href="${LOGO}">${headExtras(cfg, noPixel)}<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet">
 <style>${CSS}${CSS2}</style>${schema.map(s => `<script type="application/ld+json">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`).join('')}</head><body>
 <header><div class="w"><a href="/"><img src="${LOGO}" alt="${BRAND}" width="120" height="42"></a><nav><a href="/">الرئيسية</a><a href="/#services">الخدمات</a><a href="/blog">المدونة</a>${ph ? `<a href="tel:${telOf(ph)}">اتصل بنا</a>` : ''}<a class="b" href="/#book">احجز موعد</a></nav></div></header>
 <div class="hero"><div class="w"><div class="crumb">${crumb}</div><h1>${esc(h1)}</h1><p>${esc(lead)}</p>
@@ -352,7 +353,7 @@ ${faqBlock(faqs, `أسئلة شائعة عن ${kw}`)}
 <section><h2>خدمات تانية ممكن تهمك</h2><div class="tags">${services.filter(x => x !== s).map(x => `<a href="/${x.slug}">${esc(x.kw)}</a>`).join('')}</div></section>`;
   const proc = { '@context': 'https://schema.org', '@type': 'MedicalWebPage', name: title, url: SITE + '/' + s.slug, inLanguage: 'ar', about: { '@type': 'MedicalProcedure', name: kw, description: C ? C.desc : (descOf(s) || kw) }, publisher: { '@type': 'Dentist', name: BRAND, url: SITE, logo: LOGO } };
   return layout({
-    title, desc, path: '/' + s.slug, h1: `${kw} في ${joinAr(areas)}`, lead: (C ? C.desc : clip(descOf(s), 180)) + (s.price ? ` — الأسعار ${fromTxt(s)}.` : ''), image: img,
+    noPixel: true, title, desc, path: '/' + s.slug, h1: `${kw} في ${joinAr(areas)}`, lead: (C ? C.desc : clip(descOf(s), 180)) + (s.price ? ` — الأسعار ${fromTxt(s)}.` : ''), image: img,
     crumb: `<a href="/">الرئيسية</a> › <a href="/#services">الخدمات</a> › ${esc(kw)}`, body, data,
     schema: [proc, crumbSchema([['الرئيسية', '/'], [kw, '/' + s.slug]]), ...faqSchema(faqs)]
   });
@@ -382,7 +383,7 @@ ${faqBlock(faqs, `أسئلة عن ${kw} في ${area}`)}
 <section><h2>اعرف أكتر</h2><div class="tags"><a href="/${s.slug}">كل التفاصيل عن ${esc(kw)}</a><a href="/${b.slug}">عيادة أسنان ${esc(area)}</a>${others.map(o => `<a href="/${o.slug}">${esc(kw)} ${esc(o.b.area)}</a>`).join('')}</div></section>`;
   const page = { '@context': 'https://schema.org', '@type': 'MedicalWebPage', name: title, url: SITE + '/' + c.slug, inLanguage: 'ar', about: { '@type': 'MedicalProcedure', name: kw }, publisher: { '@id': SITE + '/' + b.slug + '#clinic' } };
   return layout({
-    title, desc, path: '/' + c.slug, h1: `${kw} في ${area}`, lead: `${kw} في ${BRAND} فرع ${area}${s.price ? ' — ' + fromTxt(s) : ''}. احجز كشفك أونلاين.`, image: s.image,
+    noPixel: true, title, desc, path: '/' + c.slug, h1: `${kw} في ${area}`, lead: `${kw} في ${BRAND} فرع ${area}${s.price ? ' — ' + fromTxt(s) : ''}. احجز كشفك أونلاين.`, image: s.image,
     crumb: `<a href="/">الرئيسية</a> › <a href="/${b.slug}">عيادة أسنان ${esc(area)}</a> › ${esc(kw)}`, body, data,
     schema: [page, dentistSchema(b, cfg), crumbSchema([['الرئيسية', '/'], ['عيادة أسنان ' + area, '/' + b.slug], [kw + ' في ' + area, '/' + c.slug]]), ...faqSchema(faqs)]
   });
@@ -451,7 +452,7 @@ ${rel.length ? `<section><h2>خدمات مرتبطة</h2><div class="tags">${rel
 ${more.length ? `<section><h2>مقالات تانية</h2>${more.map(x => `<a class="post" href="/blog/${x.slug}"><b>${esc(x.title)}</b><span>${esc(x.desc)}</span></a>`).join('')}</section>` : ''}
 <p class="note">المعلومات دي عامة ومش بديل عن الكشف؛ الدكتور بيحدد المناسب لحالتك بعد الفحص.</p>`;
   const art = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, description: p.desc, datePublished: p.date, dateModified: p.updated || p.date, inLanguage: 'ar', mainEntityOfPage: SITE + '/blog/' + p.slug, image: p.image || LOGO, author: { '@type': 'Organization', name: BRAND, url: SITE }, publisher: { '@type': 'Organization', name: BRAND, logo: { '@type': 'ImageObject', url: LOGO } } };
-  return layout({ title: `${p.title} | ${BRAND}`, desc: clip(p.desc, 160), path: '/blog/' + p.slug, h1: p.title, lead: p.desc, image: p.image, crumb: `<a href="/">الرئيسية</a> › <a href="/blog">المدونة</a> › ${esc(clip(p.title, 40))}`, body, data, schema: [art, crumbSchema([['الرئيسية', '/'], ['المدونة', '/blog'], [p.title, '/blog/' + p.slug]]), ...faqSchema(p.faqs || [])] });
+  return layout({ noPixel: true, title: `${p.title} | ${BRAND}`, desc: clip(p.desc, 160), path: '/blog/' + p.slug, h1: p.title, lead: p.desc, image: p.image, crumb: `<a href="/">الرئيسية</a> › <a href="/blog">المدونة</a> › ${esc(clip(p.title, 40))}`, body, data, schema: [art, crumbSchema([['الرئيسية', '/'], ['المدونة', '/blog'], [p.title, '/blog/' + p.slug]]), ...faqSchema(p.faqs || [])] });
 }
 
 function sitemap(data) {
