@@ -30,7 +30,7 @@ async function build() {
     listAll('specialties')
   ]);
   const faqs = (Array.isArray(faqRows) ? faqRows : []).filter(r => r.document).map(r => ({ id: r.document.name.split('/').pop(), ...obj(r.document.fields) }));
-  const body = JSON.stringify({ ok: true, at: new Date().toISOString(), site, branches, faqs, doctors, services: services.filter(x => x.active !== false), specialties });
+  const body = JSON.stringify({ ok: true, at: new Date().toISOString(), site, branches, faqs, doctors, services: services.filter(x => x.active !== false && x.web !== false), specialties });
   CACHE = { t: Date.now(), body };
   return body;
 }

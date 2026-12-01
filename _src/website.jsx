@@ -710,7 +710,7 @@
         // ترتيب أقسام الصفحة الرئيسية (بيتغير من لوحة التحكم ← الأقسام)
         const HOME_ORDER = ['about', 'services', 'vision', 'gallery', 'reviews', 'consult', 'booking', 'faq'];
         const homeOrder = cfg => { const o = (cfg.order || []).filter(k => HOME_ORDER.includes(k)); return [...o, ...HOME_ORDER.filter(k => !o.includes(k))]; };
-        const SITE_VERSION = '4.1';
+        const SITE_VERSION = '4.2';
         // ===== مصدر الحجز: حملة ميتا / جوجل / الموقع / واتساب / مباشر — بيتحفظ أول ما الزائر يدخل (30 يوم) ويتسجل مع الحجز =====
         const ATTR_KEY = 'ne_attrib_v1';
         const neAttrib = (() => {
@@ -1563,8 +1563,8 @@
             useEffect(() => { if (tabRef) tabRef.current = t => { setTab(t); setDone(null); setEditApp(null); }; });
             const bl = bkBranches(bk, branches);
             // الخدمات: من "الخدمات والأسعار" (السيستم/اللوحة). لو لسه فاضية بنستخدم خدمات الموقع
-            const svcList = data.services.filter(s => s.active !== false).length
-                ? data.services.filter(s => s.active !== false).map(s => ({ ...s, label: (lang === 'en' && s.nameEn) || s.name }))
+            const svcList = data.services.filter(s => s.active !== false && s.web !== false).length
+                ? data.services.filter(s => s.active !== false && s.web !== false).map(s => ({ ...s, label: (lang === 'en' && s.nameEn) || s.name }))
                 : (cfg.services || []).filter(s => !s.hidden).map(s => ({ id: 'site_' + s.id, name: s.title, label: (lang === 'en' && s.titleEn) || s.title, priceFrom: s.priceFrom, priceTo: s.priceTo }));
             const go = t => { setTab(t); setDone(null); setEditApp(null); };
             const TABS = [['book', L('bookTab')], ['consult', L('consultTab')], ['track', L('trackTab')]];
@@ -1976,7 +1976,7 @@
             const [spName, setSpName] = useState('');
             useEffect(() => { if (!db) return; const a = db.collection('services').onSnapshot(s => setSv(s.docs.map(x => ({ id: x.id, ...x.data() })).sort((x, y) => (x.order ?? 999) - (y.order ?? 999))), e => console.error(e)); const b = db.collection('specialties').onSnapshot(s => setSp(s.docs.map(x => ({ id: x.id, ...x.data() })).sort((x, y) => (x.order ?? 999) - (y.order ?? 999))), e => console.error(e)); return () => { a(); b(); }; }, []);
             const err = e => alert('مشكلة: ' + e.message);
-            const save = e => { e.preventDefault(); const f = e.target; const x = { name: f.n.value.trim(), nameEn: f.ne.value.trim(), specialtyId: f.sp.value, priceFrom: Number(f.pf.value) || 0, priceTo: Number(f.pt.value) || 0, duration: f.du.value.trim(), note: f.no.value.trim(), active: f.ac.checked, order: Number(f.or.value) || 0 }; if (!x.name) return; (edit.id ? db.collection('services').doc(edit.id).set(x, { merge: true }) : db.collection('services').add(x)).then(() => setEdit(null)).catch(err); };
+            const save = e => { e.preventDefault(); const f = e.target; const x = { name: f.n.value.trim(), nameEn: f.ne.value.trim(), specialtyId: f.sp.value, priceFrom: Number(f.pf.value) || 0, priceTo: Number(f.pt.value) || 0, duration: f.du.value.trim(), note: f.no.value.trim(), active: f.ac.checked, web: f.wb.checked, order: Number(f.or.value) || 0 }; if (!x.name) return; (edit.id ? db.collection('services').doc(edit.id).set(x, { merge: true }) : db.collection('services').add(x)).then(() => setEdit(null)).catch(err); };
             const price = s => { const a = Number(s.priceFrom) || 0, b = Number(s.priceTo) || 0; if (!a && !b) return 'حسب الحالة'; return (!b || b === a) ? a.toLocaleString('en-US') + ' ج' : a.toLocaleString('en-US') + ' – ' + b.toLocaleString('en-US') + ' ج'; };
             return (
                 <div className={card}>
@@ -2000,7 +2000,7 @@
                             <div className="grid grid-cols-2 gap-2"><input name="pf" type="number" min="0" defaultValue={edit.priceFrom || ''} placeholder="السعر من" className={inp} /><input name="pt" type="number" min="0" defaultValue={edit.priceTo || ''} placeholder="لحد (اختياري)" className={inp} /></div>
                             <div className="grid grid-cols-2 gap-2"><input name="du" defaultValue={edit.duration} placeholder="المدة (اختياري)" className={inp} /><input name="or" type="number" defaultValue={edit.order || ''} placeholder="الترتيب" className={inp} /></div>
                             <input name="no" defaultValue={edit.note} placeholder="ملاحظة للمريض (اختياري)" className={inp} />
-                            <label className="flex items-center gap-2 text-xs font-black"><input name="ac" type="checkbox" defaultChecked={edit.active !== false} /> ظاهرة في الحجز</label>
+                            <label className="flex items-center gap-2 text-xs font-black"><input name="ac" type="checkbox" defaultChecked={edit.active !== false} /> شغالة في العيادة</label><label className="flex items-center gap-2 text-xs font-black text-amber-700"><input name="wb" type="checkbox" defaultChecked={edit.web !== false} /> 🌐 تتعلن على الموقع</label>
                             <div className="flex gap-2"><button className="flex-1 bg-pharaonic text-white py-2.5 rounded-xl font-black">حفظ</button><button type="button" onClick={() => setEdit(null)} className="px-4 bg-gray-100 rounded-xl font-black">إلغاء</button></div>
                         </form></div>}
                 </div>

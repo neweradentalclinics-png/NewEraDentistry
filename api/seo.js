@@ -11,7 +11,7 @@ const BRAND = 'نيو إيرا لطب الأسنان';
 const BRAND_EN = 'New Era Dental Center';
 const DEFAULT_LOGO = 'https://i.ibb.co/qLw7Tcqv/logo-Dr-shahenda-original.png';
 let LOGO = DEFAULT_LOGO; // بيتغير من اللوحة (التسويق و SEO ← اللوجو)
-const PAGES_VERSION = '2.1';
+const PAGES_VERSION = '2.2';
 
 // ---------- قراءة قاعدة البيانات ----------
 const val = v => {
@@ -88,7 +88,7 @@ async function loadData() {
     .filter(b => b.name && b.active !== false && b.hidden !== true)
     .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || String(a.name).localeCompare(String(b.name), 'ar'));
   const faqs = (Array.isArray(faqRows) ? faqRows : []).filter(r => r.document).map(r => obj(r.document.fields)).filter(f => f.q && f.a);
-  const priceList = prices.map(d => obj(d.fields)).filter(p => p.name && p.active !== false && num(p.priceFrom) > 0);
+  const priceList = prices.map(d => obj(d.fields)).filter(p => p.name && p.active !== false && p.web !== false && num(p.priceFrom) > 0);
   // التخصصات وأيامها في كل فرع (من غير أسماء الدكاترة — الدكاترة مش بيظهروا للزوار)
   const specName = Object.fromEntries(specs.map(d => [d.name.split('/').pop(), String(obj(d.fields).name || '')]));
   const doctors = docs.map(d => obj(d.fields)).map(d => ({ specs: (Array.isArray(d.specs) ? d.specs : []).map(x => specName[x]).filter(Boolean), days: d.days && typeof d.days === 'object' ? d.days : {} }));
