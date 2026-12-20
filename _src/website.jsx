@@ -710,7 +710,7 @@
         // ترتيب أقسام الصفحة الرئيسية (بيتغير من لوحة التحكم ← الأقسام)
         const HOME_ORDER = ['about', 'services', 'vision', 'gallery', 'reviews', 'consult', 'booking', 'faq'];
         const homeOrder = cfg => { const o = (cfg.order || []).filter(k => HOME_ORDER.includes(k)); return [...o, ...HOME_ORDER.filter(k => !o.includes(k))]; };
-        const SITE_VERSION = '4.2';
+        const SITE_VERSION = '4.3';
         // ===== مصدر الحجز: حملة ميتا / جوجل / الموقع / واتساب / مباشر — بيتحفظ أول ما الزائر يدخل (30 يوم) ويتسجل مع الحجز =====
         const ATTR_KEY = 'ne_attrib_v1';
         const neAttrib = (() => {
@@ -1657,11 +1657,33 @@
             );
         };
 
+        // v4.3: رقم الموبايل بمفتاح الدولة — مصر 11 رقم (010/011/012/015) وباقي الدول العربية بعدد أرقامها الصح
+        const CC = [['EG', '+20', 'مصر', 'Egypt', '🇪🇬', /^01[0125]\d{8}$/, '01xxxxxxxxx'], ['SA', '+966', 'السعودية', 'Saudi Arabia', '🇸🇦', /^5\d{8}$/, '5xxxxxxxx'], ['AE', '+971', 'الإمارات', 'UAE', '🇦🇪', /^5\d{8}$/, '5xxxxxxxx'], ['KW', '+965', 'الكويت', 'Kuwait', '🇰🇼', /^[569]\d{7}$/, 'xxxxxxxx'],
+            ['QA', '+974', 'قطر', 'Qatar', '🇶🇦', /^[3567]\d{7}$/, 'xxxxxxxx'], ['BH', '+973', 'البحرين', 'Bahrain', '🇧🇭', /^[36]\d{7}$/, 'xxxxxxxx'], ['OM', '+968', 'عُمان', 'Oman', '🇴🇲', /^[79]\d{7}$/, 'xxxxxxxx'], ['JO', '+962', 'الأردن', 'Jordan', '🇯🇴', /^7[789]\d{7}$/, '7xxxxxxxx'],
+            ['SD', '+249', 'السودان', 'Sudan', '🇸🇩', /^[19]\d{8}$/, '9xxxxxxxx'], ['LY', '+218', 'ليبيا', 'Libya', '🇱🇾', /^9[1-6]\d{7}$/, '9xxxxxxxx'], ['IQ', '+964', 'العراق', 'Iraq', '🇮🇶', /^7\d{9}$/, '7xxxxxxxxx'], ['SY', '+963', 'سوريا', 'Syria', '🇸🇾', /^9\d{8}$/, '9xxxxxxxx'],
+            ['LB', '+961', 'لبنان', 'Lebanon', '🇱🇧', /^(3\d{6}|(7\d|81)\d{6})$/, '3xxxxxx'], ['PS', '+970', 'فلسطين', 'Palestine', '🇵🇸', /^5[69]\d{7}$/, '59xxxxxxx'], ['YE', '+967', 'اليمن', 'Yemen', '🇾🇪', /^7\d{8}$/, '7xxxxxxxx'], ['TN', '+216', 'تونس', 'Tunisia', '🇹🇳', /^[2459]\d{7}$/, 'xxxxxxxx'],
+            ['DZ', '+213', 'الجزائر', 'Algeria', '🇩🇿', /^[567]\d{8}$/, '5xxxxxxxx'], ['MA', '+212', 'المغرب', 'Morocco', '🇲🇦', /^[67]\d{8}$/, '6xxxxxxxx'], ['MR', '+222', 'موريتانيا', 'Mauritania', '🇲🇷', /^[234]\d{7}$/, 'xxxxxxxx'], ['SO', '+252', 'الصومال', 'Somalia', '🇸🇴', /^[679]\d{7,8}$/, '6xxxxxxx'],
+            ['DJ', '+253', 'جيبوتي', 'Djibouti', '🇩🇯', /^77\d{6}$/, '77xxxxxx'], ['KM', '+269', 'جزر القمر', 'Comoros', '🇰🇲', /^[34]\d{6}$/, '3xxxxxx']];
+        const digitsOf = v => String(v || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\D/g, '');
+        // بيرجع الرقم بالشكل اللي بيتسجل (مصر: 01xxxxxxxxx — غير كده: +كود الدولة والرقم) أو null لو غلط
+        const fullPhone = (cc, num) => { const c = CC.find(x => x[0] === cc) || CC[0]; let d = digitsOf(num);
+            if (c[0] === 'EG') { if (d.startsWith('20') && d.length === 12) d = d.slice(2); if (d.startsWith('0020')) d = d.slice(4); if (/^1[0125]\d{8}$/.test(d)) d = '0' + d; return c[5].test(d) ? d : null; }
+            const k = c[1].slice(1); if (d.startsWith('00' + k)) d = d.slice(2 + k.length); else if (d.startsWith(k) && !c[5].test(d)) d = d.slice(k.length); d = d.replace(/^0+/, ''); return c[5].test(d) ? c[1] + d : null; };
+        const splitPhone = ph => { const p = String(ph || ''); if (p.startsWith('+')) { const c = CC.filter(x => x[0] !== 'EG').sort((a, b) => b[1].length - a[1].length).find(x => p.startsWith(x[1])); if (c) return { cc: c[0], num: p.slice(c[1].length) }; } return { cc: 'EG', num: p }; };
+        const phoneErr = (cc, T) => { const c = CC.find(x => x[0] === cc) || CC[0]; return c[0] === 'EG' ? T('رقم الموبايل لازم يبقى 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015', 'Mobile must be 11 digits starting with 010, 011, 012 or 015') : T('رقم الموبايل مش صحيح لـ ' + c[2] + ' — اكتبه كامل من غير مفتاح الدولة (مثال: ' + c[6] + ')', 'Invalid ' + c[3] + ' mobile number — enter it in full without the country code (e.g. ' + c[6] + ')'); };
+        // v3.5: قايمة الدول بأعلام صور (الويندوز مبيعرضش أعلام الإيموجي)
+        const Flag = ({ c }) => <img src={'https://flagcdn.com/w40/' + c.toLowerCase() + '.png'} alt="" width="22" height="16" className="rounded-[3px] shadow-sm object-cover shrink-0" style={{ width: 22, height: 16 }} loading="lazy" />;
+        function PhoneField({ cc, num, onCc, onNum, T, ph, inp }) { const c = CC.find(x => x[0] === cc) || CC[0]; const [open, setOpen] = useState(false), box = useRef(null);
+            useEffect(() => { if (!open) return; const h = e => { if (box.current && !box.current.contains(e.target)) setOpen(false); }; document.addEventListener('mousedown', h); document.addEventListener('touchstart', h); return () => { document.removeEventListener('mousedown', h); document.removeEventListener('touchstart', h); }; }, [open]);
+            return <div className="flex gap-2" dir="ltr"><div className="relative shrink-0" ref={box}>
+                <button type="button" onClick={() => setOpen(o => !o)} className={inp + ' !w-auto flex items-center gap-1.5 px-3'} aria-label={T('مفتاح الدولة', 'Country code')} data-cc-btn><Flag c={c[0]} /><span className="text-sm">{c[1]}</span><span className="text-[10px] text-gray-400">▼</span></button>
+                {open && <div className="absolute z-50 mt-1 left-0 w-64 max-h-72 overflow-y-auto bg-white border border-gray-200 rounded-2xl shadow-xl py-1" dir="rtl" data-cc-list>{CC.map(x => <button key={x[0]} type="button" onClick={() => { onCc(x[0]); setOpen(false); }} className={'w-full flex items-center gap-2 px-3 py-2 text-sm font-bold text-right hover:bg-pharaonic/10 ' + (x[0] === cc ? 'bg-pharaonic/10' : '')}><Flag c={x[0]} /><span className="flex-1">{T(x[2], x[3])}</span><span className="text-gray-500 text-xs" dir="ltr">{x[1]}</span></button>)}</div>}</div>
+                <input required type="tel" inputMode="numeric" maxLength={20} value={num} onChange={e => onNum(e.target.value)} placeholder={ph || c[6]} dir="ltr" className={inp + ' text-left flex-1 min-w-0'} /></div>; }
         const BkForm = ({ bk, lang, L, branches, data, svcList, presetService, initial, onInfo, onDone }) => {
             const T = (ar, en) => lang === 'en' ? en : ar;
             const editing = !!(initial && initial.id);
             const fields = bk.fields.filter(f => !f.hidden || f.system);
-            const [f, setF] = useState(() => ({ branchId: editing ? initial.branchId : (branches.length === 1 ? branches[0].id : ''), serviceIds: [], date: editing ? initial.date : '', time: editing ? initial.time : '', vals: editing ? { name: initial.patientName, phone: initial.phone } : {} }));
+            const [f, setF] = useState(() => ({ branchId: editing ? initial.branchId : (branches.length === 1 ? branches[0].id : ''), serviceIds: [], date: editing ? initial.date : '', time: editing ? initial.time : '', vals: editing ? { name: initial.patientName, phone: splitPhone(initial.phone).num } : {}, cc: editing ? splitPhone(initial.phone).cc : 'EG' }));
             const [slotsTaken, setSlotsTaken] = useState([]);
             const [busy, setBusy] = useState(false);
             const [err, setErr] = useState('');
@@ -1709,8 +1731,7 @@
                 if (bk.showServices && bk.serviceRequired && !chosen.length) return setErr(T('اختار الخدمة', 'Choose a service'));
                 if (!f.time) return setErr(T('اختار اليوم والوقت', 'Choose date & time'));
                 for (const fl of fields) if (fl.required && !String(f.vals[fl.id] || '').trim()) return setErr(T('كمّل خانة: ', 'Please fill: ') + ((lang === 'en' && fl.labelEn) || fl.label));
-                const phoneClean = String(f.vals.phone || '').replace(/[^\d+]/g, '').slice(0, 20), pk = bkPhoneKey(phoneClean);
-                if (pk.length < 10) return setErr(T('رقم الموبايل مش صحيح — اكتبه كامل', 'Please enter a valid mobile number'));
+                const phoneClean = fullPhone(f.cc, f.vals.phone); if (!phoneClean) return setErr(phoneErr(f.cc, T)); const pk = bkPhoneKey(phoneClean);
                 setBusy(true);
                 const pbRef = db.collection('phone_book').doc(pk), tok = bkCode() + bkCode();
                 // بيقرا حجوزات الرقم (لازم قبل أي كتابة في المعاملة) وبيرجّع دالة الكتابة
@@ -1808,11 +1829,13 @@
 
                     {f.time && <div className="animate-fade-in space-y-3"><BkStep n={n++}>{L('detailsStep')}</BkStep>
                         {fields.filter(fl => !fl.hidden).map(fl => { const lab = ((lang === 'en' && fl.labelEn) || fl.label) + (fl.required ? ' *' : ''); const v = f.vals[fl.id] || ''; const ch = e => set({ vals: { ...f.vals, [fl.id]: e.target.value } }); const ph = (lang === 'en' && fl.placeholderEn) || fl.placeholder || '';
-                            return <label key={fl.id} className="block"><span className="block text-xs font-black text-gray-500 mb-1">{lab}</span>
-                                {fl.type === 'textarea' ? <textarea rows="3" value={v} onChange={ch} placeholder={ph} maxLength={500} className={bkInp} />
+                            const W = fl.id === 'phone' ? 'div' : 'label';
+                            return <W key={fl.id} className="block"><span className="block text-xs font-black text-gray-500 mb-1">{lab}</span>
+                                {fl.id === 'phone' ? <PhoneField cc={f.cc} num={v} onCc={x => set({ cc: x })} onNum={x => set({ vals: { ...f.vals, phone: x } })} T={T} inp={bkInp} />
+                                : fl.type === 'textarea' ? <textarea rows="3" value={v} onChange={ch} placeholder={ph} maxLength={500} className={bkInp} />
                                 : fl.type === 'select' ? <select value={v} onChange={ch} className={bkInp}><option value="">{T('اختار...', 'Choose...')}</option>{String(fl.options || '').split(/[،,\n]/).map(o => o.trim()).filter(Boolean).map(o => <option key={o} value={o}>{o}</option>)}</select>
                                 : <input type={fl.type === 'number' ? 'number' : fl.type === 'tel' ? 'tel' : 'text'} value={v} onChange={ch} placeholder={ph || (fl.id === 'phone' ? '01xxxxxxxxx' : '')} maxLength={fl.id === 'name' ? 100 : fl.id === 'phone' ? 30 : 500} dir={fl.type === 'tel' ? 'ltr' : undefined} className={bkInp + (fl.type === 'tel' ? ' text-left' : '')} />}
-                            </label>; })}
+                            </W>; })}
                         <button disabled={busy} className="w-full bg-pharaonic text-white font-black py-4 rounded-2xl shadow-lg text-lg hover:bg-[#B5952F] transition-colors disabled:opacity-60">{busy ? '...' : editing ? T('حفظ التعديل', 'Save changes') : L('submit')}</button>
                     </div>}
                     {err && <p className="text-sm font-black text-red-600 bg-red-50 rounded-xl p-3 text-center">{err}</p>}
@@ -1822,18 +1845,19 @@
 
         const BkConsult = ({ lang, L, branches, data, onDone }) => {
             const T = (ar, en) => lang === 'en' ? en : ar;
-            const [f, setF] = useState({ name: '', phone: '', branchId: '', specId: '', question: '' });
+            const [f, setF] = useState({ name: '', phone: '', cc: 'EG', branchId: '', specId: '', question: '' });
             const [busy, setBusy] = useState(false);
             const [err, setErr] = useState('');
             const set = p => setF(x => ({ ...x, ...p }));
             const submit = async e => {
                 e.preventDefault(); setErr('');
                 if (!f.question.trim() || !f.name.trim() || !f.phone.trim()) return setErr(T('كمّل البيانات', 'Please fill all fields'));
+                const fp = fullPhone(f.cc, f.phone); if (!fp) return setErr(phoneErr(f.cc, T));
                 setBusy(true);
                 const spec = data.specialties.find(s => s.id === f.specId);
                 // بيروح للدكاترة المناسبين لوحده (من غير ما المريض يختار دكتور)
                 const docs = data.doctors.filter(d => (!f.branchId || (d.branchIds || []).includes(f.branchId)) && (!f.specId || (d.specs || []).includes(f.specId)));
-                const payload = { name: f.name.trim().slice(0, 100), phone: f.phone.trim().slice(0, 30), branchId: f.branchId, topic: spec ? spec.name : 'عام', doctorId: '', doctorName: '', targets: docs.slice(0, 30).map(d => d.id), question: f.question.trim().slice(0, 2000), status: 'new', createdAt: new Date().toISOString() };
+                const payload = { name: f.name.trim().slice(0, 100), phone: fp, branchId: f.branchId, topic: spec ? spec.name : 'عام', doctorId: '', doctorName: '', targets: docs.slice(0, 30).map(d => d.id), question: f.question.trim().slice(0, 2000), status: 'new', createdAt: new Date().toISOString() };
                 try {
                     let code = null;
                     for (let i = 0; i < 5 && !code; i++) { const c = bkCode(), ref = db.collection('consults').doc(c); try { await db.runTransaction(async tx => { if ((await tx.get(ref)).exists) throw new Error('TAKEN'); tx.set(ref, payload); }); code = c; } catch (x) { if (x.message !== 'TAKEN') throw x; } }
@@ -1852,7 +1876,7 @@
                     <div className="space-y-3"><BkStep n={n++}>{T('سؤالك', 'Your question')}</BkStep>
                         <textarea rows="5" maxLength={2000} value={f.question} onChange={e => set({ question: e.target.value })} placeholder={T('اشرح المشكلة: فين بالظبط، من إمتى، فيه ألم ولا لأ...', 'Describe the issue: where, since when, any pain...')} className={bkInp} />
                         <input maxLength={100} value={f.name} onChange={e => set({ name: e.target.value })} placeholder={T('الاسم', 'Name')} className={bkInp} />
-                        <input type="tel" maxLength={30} value={f.phone} onChange={e => set({ phone: e.target.value })} placeholder={T('رقم الموبايل (واتساب)', 'Mobile (WhatsApp)')} dir="ltr" className={bkInp + ' text-left'} />
+                        <PhoneField cc={f.cc} num={f.phone} onCc={x => set({ cc: x })} onNum={x => set({ phone: x })} T={T} inp={bkInp} />
                         <button disabled={busy} className="w-full bg-pharaonic text-white font-black py-4 rounded-2xl shadow-lg text-lg hover:bg-[#B5952F] disabled:opacity-60">{busy ? '...' : L('consultSubmit')}</button>
                     </div>
                     {err && <p className="text-sm font-black text-red-600 bg-red-50 rounded-xl p-3 text-center">{err}</p>}
