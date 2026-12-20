@@ -710,7 +710,7 @@
         // ترتيب أقسام الصفحة الرئيسية (بيتغير من لوحة التحكم ← الأقسام)
         const HOME_ORDER = ['about', 'services', 'vision', 'gallery', 'reviews', 'consult', 'booking', 'faq'];
         const homeOrder = cfg => { const o = (cfg.order || []).filter(k => HOME_ORDER.includes(k)); return [...o, ...HOME_ORDER.filter(k => !o.includes(k))]; };
-        const SITE_VERSION = '4.3';
+        const SITE_VERSION = '4.4';
         // ===== مصدر الحجز: حملة ميتا / جوجل / الموقع / واتساب / مباشر — بيتحفظ أول ما الزائر يدخل (30 يوم) ويتسجل مع الحجز =====
         const ATTR_KEY = 'ne_attrib_v1';
         const neAttrib = (() => {
@@ -1709,11 +1709,15 @@
             const pool = (fit.length ? fit : branchDocs).filter(d => bkWorks(d, f.branchId, f.date));
             const docsForSlots = branchDocs.length ? pool : [{ id: 'any', name: '' }];
             const own = editing && initial.branchId === f.branchId && initial.date === f.date ? { doc: initial.doctorId, time: initial.time } : null;
-            const taken = new Set(slotsTaken.filter(x => x.branchId === f.branchId).map(x => (x.doctorId || 'none') + '|' + x.time));
-            const freeDocs = time => docsForSlots.filter(d => !taken.has(d.id + '|' + time) || (own && own.doc === d.id && own.time === time));
+            // v4.4: بيقرا كل حجوزات السيستم — الوقت المحجوز (أو اللي قريب منه بأقل من نص ساعة) مبيظهرش متاح.
+            // حجوزات السيستم ساعات بتتكتب 04:00 بدل 16:00 — أي ساعة قبل 9 بتتحسب بالليل
+            const tMin = t => { const p = String(t || '').split(':').map(Number); if (isNaN(p[0])) return null; const h = p[0] < 9 ? p[0] + 12 : p[0]; return h * 60 + (p[1] || 0); };
+            const takenL = slotsTaken.filter(x => x.branchId === f.branchId).map(x => ({ doc: x.doctorId || 'none', time: x.time, m: tMin(x.time) })).filter(x => x.m != null && !(own && own.doc === x.doc && own.time === x.time));
+            const near = (x, v) => Math.abs(x.m - tMin(v)) < 30;
+            const freeDocs = time => { const L = docsForSlots.filter(d => !takenL.some(x => x.doc === d.id && near(x, time))); const noDoc = takenL.filter(x => x.doc === 'none' && near(x, time)).length; return L.slice(0, Math.max(0, L.length - noDoc)); };
             const today = bkDay(), now = new Date();
             const dayOff = bkDayOff(branch, f.date);
-            const times = (!f.branchId || !f.date || dayOff) ? [] : bkSlots(branch).filter(v => { if (f.date === today) { const [h, m] = v.split(':').map(Number); if (h * 60 + m <= now.getHours() * 60 + now.getMinutes() && !(own && own.time === v)) return false; } return true; });
+            const times = (!f.branchId || !f.date || dayOff) ? [] : bkSlots(branch).filter(v => { if (f.date === today) { const [h, m] = v.split(':').map(Number); if (h * 60 + m <= now.getHours() * 60 + now.getMinutes() && !(own && own.time === v)) return false; } return freeDocs(v).length > 0; });
             // المريض يقدر يحجز أي وقت. لو مفيش دكتور مناسب فاضي، الحجز بيتسجل "محتاج تظبيط" والسكرتارية تتابع معاه
             useEffect(() => { if (f.time && !times.includes(f.time)) set({ time: '' }); }, [slotsTaken, f.branchId, f.date, f.serviceIds.join()]);
             const lo = chosen.reduce((t, s) => t + bkNum(s.priceFrom), 0), hi = chosen.reduce((t, s) => t + (bkNum(s.priceTo) || bkNum(s.priceFrom)), 0);
