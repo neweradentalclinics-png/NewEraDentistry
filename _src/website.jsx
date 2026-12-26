@@ -38,6 +38,7 @@
         try {
             if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
             db = firebase.firestore();
+            try { db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) { } // v4.7: على شبكات الموبايل اللي بتقطع الاتصال المستمر، الحجز والاستشارة كانوا بيعلّقوا لحد ما يرجع لوحده
             if (firebase.auth) auth = firebase.auth();
         } catch(e) { console.error("Firebase error", e); }
 
@@ -710,7 +711,7 @@
         // ترتيب أقسام الصفحة الرئيسية (بيتغير من لوحة التحكم ← الأقسام)
         const HOME_ORDER = ['about', 'services', 'vision', 'gallery', 'reviews', 'consult', 'booking', 'faq'];
         const homeOrder = cfg => { const o = (cfg.order || []).filter(k => HOME_ORDER.includes(k)); return [...o, ...HOME_ORDER.filter(k => !o.includes(k))]; };
-        const SITE_VERSION = '4.6';
+        const SITE_VERSION = '4.7';
         // ===== مصدر الحجز: حملة ميتا / جوجل / الموقع / واتساب / مباشر — بيتحفظ أول ما الزائر يدخل (30 يوم) ويتسجل مع الحجز =====
         const ATTR_KEY = 'ne_attrib_v1';
         const neAttrib = (() => {
