@@ -710,7 +710,7 @@
         // ترتيب أقسام الصفحة الرئيسية (بيتغير من لوحة التحكم ← الأقسام)
         const HOME_ORDER = ['about', 'services', 'vision', 'gallery', 'reviews', 'consult', 'booking', 'faq'];
         const homeOrder = cfg => { const o = (cfg.order || []).filter(k => HOME_ORDER.includes(k)); return [...o, ...HOME_ORDER.filter(k => !o.includes(k))]; };
-        const SITE_VERSION = '4.4';
+        const SITE_VERSION = '4.5';
         // ===== مصدر الحجز: حملة ميتا / جوجل / الموقع / واتساب / مباشر — بيتحفظ أول ما الزائر يدخل (30 يوم) ويتسجل مع الحجز =====
         const ATTR_KEY = 'ne_attrib_v1';
         const neAttrib = (() => {
@@ -2137,6 +2137,14 @@
             // لينك الحجز المباشر: #book أو #consult أو #track=الكود
             const bkRouteOf = () => { const h = location.hash.replace('#', ''); const [k, v] = h.split('='); return ['book', 'consult', 'track'].includes(k) ? { tab: k, code: v || '' } : null; };
             const [bkRoute, setBkRoute] = useState(bkRouteOf);
+            // v4.5: لينك زي #booking أو #services بيفتح الصفحة الرئيسية وينزل على السكشن ده (بيستنى لحد ما يتحمّل)
+            useEffect(() => {
+                const SEC = { booking: 'booking-section', 'booking-section': 'booking-section', services: 'services', about: 'about', reviews: 'reviews', contact: 'contact', branches: 'branches' };
+                let tm = null;
+                const go = () => { clearInterval(tm); const id = SEC[location.hash.replace('#', '')]; if (!id) return; let n = 0; tm = setInterval(() => { const el = document.getElementById(id); if (el) { el.scrollIntoView({ behavior: n ? 'smooth' : 'auto', block: 'start' }); if (n++ > 2) clearInterval(tm); } else if (++n > 60) clearInterval(tm); }, 250); };
+                go(); window.addEventListener('hashchange', go);
+                return () => { clearInterval(tm); window.removeEventListener('hashchange', go); };
+            }, []);
             useEffect(() => {
                 const h = () => { setIsAdmin(location.hash === '#admin'); setBkRoute(bkRouteOf()); };
                 window.addEventListener('hashchange', h);
